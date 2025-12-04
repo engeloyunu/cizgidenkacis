@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Çizgiden Kaçış</title>
+
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: #222;
+        font-family: Arial, sans-serif;
+    }
+
+    #menu, #gameOverScreen {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.85);
+        color: white;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        font-size: 24px;
+        z-index: 10;
+    }
+
+    button {
+        padding: 15px 30px;
+        margin-top: 20px;
+        font-size: 22px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        background: #00bfff;
+        color: #fff;
+    }
+
+    #scoreBoard {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        color: white;
+        font-size: 22px;
+    }
+</style>
+</head>
+<body>
+
+<div id="scoreBoard">
+    Skor: <span id="score">0</span><br>
+    En Yüksek: <span id="highScore">0</span>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="menu">
+    <h1>Çizgiden Kaçış</h1>
+    <button onclick="startGame()">Başla</button>
+</div>
+
+<div id="gameOverScreen" style="display:none;">
+    <h1>Oyun Bitti!</h1>
+    <p>Skorun: <span id="finalScore">0</span></p>
+    <p>En Yüksek Skor: <span id="finalHigh">0</span></p>
+    <button onclick="restartGame()">Tekrar Oyna</button>
+    <button onclick="goMenu()">Ana Menü</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let player = { x: canvas.width/2, y: canvas.height-80, size: 40 };
+let obstacles = [];
+let gameRunning = false;
+let score = 0;
+let highScore = localStorage.getItem("lineEscapeHigh") || 0;
+
+document.getElementById("highScore").textContent = highScore;
+
+let moveLeft = false;
+let moveRight = false;
+
+// PC kontrol
+document.addEventListener("keydown", (e)=>{
+    if(e.key === "ArrowLeft") moveLeft = true;
+    if(e.key === "ArrowRight") moveRight = true;
+});
+document.addEventListener("keyup", (e)=>{
+    if(e.key === "ArrowLeft") moveLeft = false;
+    if(e.key === "ArrowRight") moveRight = false;
+});
+
+// Mobil kontrol
+document.addEventListener("touchstart", (e)=>{
+    let x = e.touches[0].clientX;
+    if(x < window.innerWidth/2) { moveLeft = true; moveRight = false; }
+    else { moveRight = true; moveLeft = false; }
+});
+document.addEventListener("touchend", ()=>{
+    moveLeft = false;
+    moveRight = false;
+});
+
+// Engel oluşturma
+function createObstacle() {
+    obstacles.push({
+        x: Math.random() * (canvas.width - 200),
+        y: -50,
+        width: 200,
+        height: 20,
+        speed: 6
+    });
+}
+
+function resetGame() {
+    obstacles = [];
+    score = 0;
+    player.x = canvas.width/2;
+}
+
+function startGame() {
+    document.getElementById("menu").style.display = "none";
+    gameRunning = true;
+    resetGame();
+    gameLoop();
+}
+
+function restartGame() {
+    document.getElementById("gameOverScreen").style.display = "none";
+    gameRunning = true;
+    resetGame();
+    gameLoop();
+}
+
+function goMenu() {
+    document.getElementById("gameOverScreen").style.display = "none";
+    document.getElementById("menu").style.display = "flex";
+}
+
+function endGame() {
+    gameRunning = false;
+    document.getElementById("finalScore").textContent = score;
+    document.getElementById("finalHigh").textContent = highScore;
+
+    document.getElementById("gameOverScreen").style.display = "flex";
+}
+
+let frame = 0;
+
+function gameLoop() {
+    if(!gameRunning) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Oyuncu hareketi
+    if(moveLeft) player.x -= 10;
+    if(moveRight) player.x += 10;
+    if(player.x < 0) player.x = 0;
+    if(player.x + player.size > canvas.width) player.x = canvas.width - player.size;
+
+    // Oyuncu çiz
+    ctx.fillStyle = "white";
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    // Engel üret
+    frame++;
+    if(frame % 60 === 0) createObstacle();
+
+    // Engeller
+    for(let i=obstacles.length-1; i>=0; i--){
+        let o = obstacles[i];
+        o.y += o.speed;
+
+        ctx.fillStyle = "red";
+        ctx.fillRect(o.x, o.y, o.width, o.height);
+
+        // Çarpışma
+        if(
+            player.x < o.x + o.width &&
+            player.x + player.size > o.x &&
+            player.y < o.y + o.height &&
+            player.y + player.size > o.y
+        ) {
+            endGame();
+            return;
+        }
+
+        // Engel aşağı gittiyse
+        if(o.y > canvas.height) {
+            obstacles.splice(i,1);
+            score++;
+            document.getElementById("score").textContent = score;
+
+            if(score > highScore) {
+                highScore = score;
+                localStorage.setItem("lineEscapeHigh", highScore);
+                document.getElementById("highScore").textContent = highScore;
+            }
+        }
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
